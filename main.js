@@ -43,10 +43,10 @@ async function handleSearch() {
 
         // The project ID is needed for subsequent calls, which might not be available from a slug lookup directly in our identifier
         const actualProjectId = projectData.project.id;
-        const revisions = await getProjectRevisions(actualProjectId);
+        const revisionsResponse = await getProjectRevisions(actualProjectId);
         
         currentProject = projectData;
-        currentRevisions = revisions.data;
+        currentRevisions = revisionsResponse.revisions.data;
         
         confetti({
             particleCount: 100,
@@ -146,6 +146,9 @@ async function switchTab(tab) {
             break;
         case 'prompts':
             await displayPrompts();
+            break;
+        case 'changelog':
+            await displayChangelog();
             break;
         case 'assets':
             await displayAssets();
@@ -247,15 +250,15 @@ async function displayVersions() {
 async function displayPrompts() {
     tabContent.innerHTML = '<h3>Prompt History</h3>';
     
-    // Sort revisions from oldest to newest to show history chronologically
     const sortedRevisions = [...currentRevisions].sort((a, b) => a.project_revision.version - b.project_revision.version);
 
-    for (const { project_revision: revision } of sortedRevisions) {
-        // We need the actual project ID, not the slug object
-        const projectId = currentProject.project.id;
-        const revisionDetails = await getProjectRevision(projectId, revision.version);
-        
-        if (revisionDetails.site && revisionDetails.site.prompt && revisionDetails.site.prompt.text) {
+    if (sortedRevisions.length === 0) {
+        tabContent.innerHTML += '<p>No versions with prompts found for this project.</p>';
+        return;
+    }
+
+    for (const { site, project_revision: revision } of sortedRevisions) {
+        if (site && site.prompt && site.prompt.text) {
             const versionCard = document.createElement('div');
             versionCard.className = 'version-card';
             
@@ -267,16 +270,100 @@ async function displayPrompts() {
                 <div class="version-meta">
                     <div class="meta-item">
                         <span class="meta-label">Model:</span>
-                        <span class="meta-value">${revisionDetails.site.model || 'Unknown'}</span>
+                        <span class="meta-value">${site.model || 'Unknown'}</span>
                     </div>
                 </div>
                 <h5>Prompt:</h5>
-                <div class="prompt-history">${revisionDetails.site.prompt.text}</div>
+                <div class="prompt-history">${site.prompt.text}</div>
             `;
             
             tabContent.appendChild(versionCard);
         }
     }
+
+    if (tabContent.children.length <= 1) { // Only h3 is present
+        tabContent.innerHTML += '<p>No versions with prompts found for this project.</p>';
+    }
+}
+
+async function displayChangelog() {
+    tabContent.innerHTML = '<h3>Changelog</h3>';
+
+    const sortedRevisions = [...currentRevisions].sort((a, b) => b.project_revision.version - a.project_revision.version);
+
+    if (sortedRevisions.length === 0) {
+        tabContent.innerHTML += '<p>No changes found for this project.</p>';
+        return;
+    }
+    
+    const changelogContainer = document.createElement('div');
+    changelogContainer.className = 'changelog-container';
+
+    let lastPromptText = null;
+
+    for (const { site, project_revision: revision } of sortedRevisions) {
+        const promptText = site?.prompt?.text || 'No prompt for this version.';
+        const model = site?.model || 'N/A';
+        const date = new Date(revision.created_at).toLocaleString();
+
+        let promptDiffHtml = '';
+        if (lastPromptText) {
+            promptDiffHtml = `<div class="prompt-diff">${getDiff(lastPromptText, promptText)}</div>`;
+        } else {
+            promptDiffHtml = `<div class="prompt-diff">${getDiff('', promptText)}</div>`;
+        }
+
+        const changelogItem = document.createElement('div');
+        changelogItem.className = 'changelog-item';
+        changelogItem.innerHTML = `
+            <div class="changelog-header">
+                <span class="version-number">Version ${revision.version}</span>
+                <span class="changelog-date">${date}</span>
+                <span class="meta-value">Model: ${model}</span>
+            </div>
+            ${promptDiffHtml}
+        `;
+        changelogContainer.appendChild(changelogItem);
+        
+        lastPromptText = promptText;
+    }
+
+    tabContent.appendChild(changelogContainer);
+}
+
+function getDiff(oldStr, newStr) {
+    // Basic diff for demonstration
+    const oldLines = oldStr.split('\n');
+    const newLines = newStr.split('\n');
+    let html = '';
+    
+    const maxLines = Math.max(oldLines.length, newLines.length);
+    for (let i = 0; i < maxLines; i++) {
+        const oldLine = oldLines[i];
+        const newLine = newLines[i];
+
+        if (oldLine !== undefined && newLine === undefined) {
+            html += `<span class="diff-del">- ${escapeHtml(oldLine)}</span>\n`;
+        } else if (oldLine === undefined && newLine !== undefined) {
+            html += `<span class="diff-add">+ ${escapeHtml(newLine)}</span>\n`;
+        } else if (oldLine !== newLine) {
+             html += `<span class="diff-del">- ${escapeHtml(oldLine)}</span>\n`;
+             html += `<span class="diff-add">+ ${escapeHtml(newLine)}</span>\n`;
+        } else {
+            html += `  ${escapeHtml(newLine)}\n`;
+        }
+    }
+    return `<pre>${html}</pre>`;
+}
+
+function escapeHtml(str) {
+    if (!str) return '';
+    return str
+         .replace(/&/g, "&amp;")
+         .replace(/</g, "&lt;")
+         .replace(/>/g, "&gt;")
+         .replace(/"/g, "&quot;")
+         .replace(/'/g, "&#039;");
 }
 
 async function displayAssets() {

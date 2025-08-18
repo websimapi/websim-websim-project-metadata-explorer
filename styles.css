@@ -201,6 +201,7 @@ header p {
 
 .tab-content {
     min-height: 400px;
+    padding-top: 1rem;
 }
 
 .version-card {
@@ -255,6 +256,51 @@ header p {
     border-left: 3px solid var(--accent);
     white-space: pre-wrap;
     word-break: break-word;
+}
+
+.changelog-container {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.changelog-item {
+    background: var(--bg-tertiary);
+    border-radius: 8px;
+    padding: 1.5rem;
+    border: 1px solid var(--border);
+}
+
+.changelog-header {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+}
+
+.changelog-date {
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+}
+
+.prompt-diff pre {
+    white-space: pre-wrap;
+    word-break: break-all;
+    font-family: 'Courier New', monospace;
+    font-size: 0.9rem;
+}
+
+.diff-add {
+    color: #4CAF50; /* Green */
+    background-color: rgba(76, 175, 80, 0.1);
+    display: block;
+}
+
+.diff-del {
+    color: #F44336; /* Red */
+    background-color: rgba(244, 67, 54, 0.1);
+    display: block;
 }
 
 .hidden {
