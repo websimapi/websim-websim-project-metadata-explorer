@@ -51,10 +51,21 @@ function parseProjectId(input) {
         return input.split('websim.com/p/')[1].split('/')[0].split('?')[0];
     }
     
-    // Handle @username/slug format
+    // Handle @username/slug format (including full websim URLs)
     if (input.includes('@') && input.includes('/')) {
-        const [username, slug] = input.replace('@', '').split('/');
-        return { username, slug };
+        // Handle full websim URLs like https://websim.com/@username/slug
+        if (input.includes('websim.com/@')) {
+            const match = input.match(/websim\.com\/@([^\/]+)\/([^\/\?]+)/);
+            if (match) {
+                return { username: match[1], slug: match[2] };
+            }
+        }
+        
+        // Handle direct @username/slug format
+        const parts = input.replace('@', '').split('/');
+        if (parts.length === 2) {
+            return { username: parts[0], slug: parts[1] };
+        }
     }
     
     // Handle plain project ID
@@ -292,4 +303,3 @@ function showResults() {
 function hideResults() {
     results.classList.add('hidden');
 }
-
