@@ -10,7 +10,8 @@ async function makeRequest(endpoint, options = {}) {
     });
     
     if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        const errorText = await response.text();
+        throw new Error(`HTTP ${response.status}: ${response.statusText} - ${errorText}`);
     }
     
     return response.json();
@@ -26,15 +27,30 @@ export async function getProject(projectId) {
 }
 
 export async function getProjectRevisions(projectId) {
-    return makeRequest(`/projects/${projectId}/revisions`);
+    if (typeof projectId === 'string') {
+        return makeRequest(`/projects/${projectId}/revisions`);
+    } else if (projectId.username && projectId.slug) {
+        return makeRequest(`/users/${projectId.username}/slugs/${projectId.slug}/revisions`);
+    }
+    throw new Error('Invalid project ID format');
 }
 
 export async function getProjectRevision(projectId, version) {
-    return makeRequest(`/projects/${projectId}/revisions/${version}`);
+    if (typeof projectId === 'string') {
+        return makeRequest(`/projects/${projectId}/revisions/${version}`);
+    } else if (projectId.username && projectId.slug) {
+        return makeRequest(`/users/${projectId.username}/slugs/${projectId.slug}/revisions/${version}`);
+    }
+    throw new Error('Invalid project ID format');
 }
 
 export async function getAssets(projectId, version) {
-    return makeRequest(`/projects/${projectId}/revisions/${version}/assets`);
+    if (typeof projectId === 'string') {
+        return makeRequest(`/projects/${projectId}/revisions/${version}/assets`);
+    } else if (projectId.username && projectId.slug) {
+        return makeRequest(`/users/${projectId.username}/slugs/${projectId.slug}/revisions/${version}/assets`);
+    }
+    throw new Error('Invalid project ID format');
 }
 
 export async function getUser(username) {

@@ -46,34 +46,57 @@ async function handleSearch() {
 }
 
 function parseProjectId(input) {
-    // Handle full URLs
-    if (input.includes('websim.com/p/')) {
-        return input.split('websim.com/p/')[1].split('/')[0].split('?')[0];
-    }
+    input = input.trim();
     
-    // Handle @username/slug format (including full websim URLs)
-    if (input.includes('@') && input.includes('/')) {
-        // Handle full websim URLs like https://websim.com/@username/slug
-        if (input.includes('websim.com/@')) {
-            const match = input.match(/websim\.com\/@([^\/]+)\/([^\/\?]+)/);
-            if (match) {
-                return { username: match[1], slug: match[2] };
-            }
+    // Handle various URL formats
+    try {
+        const url = new URL(input);
+        
+        // Handle https://websim.com/p/abc123def456ghi789jkl
+        if (url.pathname.startsWith('/p/')) {
+            const parts = url.pathname.split('/');
+            return parts[2].split('?')[0].split('#')[0];
         }
         
-        // Handle direct @username/slug format
+        // Handle https://websim.com/@username/slug
+        if (url.pathname.includes('/@')) {
+            const parts = url.pathname.split('/');
+            const username = parts[1].replace('@', '');
+            const slug = parts[2];
+            if (username && slug) {
+                return { username, slug };
+            }
+        }
+    } catch (e) {
+        // Not a valid URL, continue with other formats
+    }
+    
+    // Handle @username/slug format
+    if (input.startsWith('@') && input.includes('/')) {
         const parts = input.replace('@', '').split('/');
         if (parts.length === 2) {
             return { username: parts[0], slug: parts[1] };
         }
     }
     
-    // Handle plain project ID
+    // Handle username/slug format (without @)
+    if (!input.startsWith('@') && input.includes('/') && !input.includes('://')) {
+        const parts = input.split('/');
+        if (parts.length === 2) {
+            return { username: parts[0], slug: parts[1] };
+        }
+    }
+    
+    // Handle plain project ID (20 chars, alphanumeric with - and _)
     if (input.match(/^[a-z0-9_-]{20}$/)) {
         return input;
     }
     
-    throw new Error('Invalid project ID or URL format');
+    throw new Error(`Invalid project ID or URL format: "${input}". Expected formats:
+- Project ID: abc123def456ghi789jkl
+- Slug: @username/project-name
+- Full URL: https://websim.com/p/abc123def456ghi789jkl
+- Full URL: https://websim.com/@username/project-name`);
 }
 
 function displayResults() {
