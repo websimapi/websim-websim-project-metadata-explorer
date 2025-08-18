@@ -165,13 +165,39 @@ async function displayOverview() {
     if (Object.keys(perModel).length > 0) {
         // pick some restrained colors for segments
         const palette = ['#00d4ff','#00a8cc','#4CAF50','#FF9800','#FF5722','#9C27B0','#607D8B'];
+        
+        // Bar 1: Credit Usage Percentage
+        let creditSegments = '';
+        const modelsWithCost = Object.entries(perModel).filter(([model, info]) => info.cost > 0);
+        
+        if (modelsWithCost.length > 0) {
+            let i = 0;
+            creditSegments = modelsWithCost.map(([model, info]) => {
+                const color = palette[i % palette.length];
+                i++;
+                return `<div class="usage-segment" title="${model}: ${info.cost} credit(s) (${info.costPercent}%)" style="flex:${info.costPercent};background:${color}"><div class="usage-seg-label"><span class="model-name">${escapeHtml(model)}</span><span class="model-cost">${info.costPercent}%</span></div></div>`;
+            }).join('');
+        }
+
+        // Bar 2: Version Usage Percentage
+        let versionSegments = '';
         let i = 0;
-        const segments = Object.entries(perModel).map(([model, info]) => {
+        versionSegments = Object.entries(perModel).map(([model, info]) => {
             const color = palette[i % palette.length];
             i++;
-            return `<div class="usage-segment" title="${model}: ${info.uses} version(s), ${info.cost} credits" style="flex:${info.percent};background:${color}"><div class="usage-seg-label"><span class="model-name">${escapeHtml(model)}</span><span class="model-cost">${info.cost}c</span></div></div>`;
+            return `<div class="usage-segment" title="${model}: ${info.uses} version(s) (${info.percent}%)" style="flex:${info.percent};background:${color}"><div class="usage-seg-label"><span class="model-name">${escapeHtml(model)}</span><span class="model-cost">${info.percent}%</span></div></div>`;
         }).join('');
-        usageBarHtml = `<div class="usage-bar">${segments}</div>`;
+        
+        usageBarHtml = `
+            <div class="usage-bar-wrapper">
+                <h4>Credit Usage Breakdown</h4>
+                ${creditSegments ? `<div class="usage-bar">${creditSegments}</div>` : '<p>No credits have been used on this project.</p>'}
+            </div>
+            <div class="usage-bar-wrapper">
+                <h4>Version Count Breakdown</h4>
+                <div class="usage-bar">${versionSegments}</div>
+            </div>
+        `;
     }
 
     tabContent.innerHTML = `
@@ -224,7 +250,7 @@ async function displayOverview() {
             </div>
 
             ${Object.keys(modelUsage).length > 0 ? `
-                <h4>Usage Breakdown</h4>
+                <h4>Usage Per Model</h4>
                 <div class="version-meta">
                     ${Object.entries(modelUsage).map(([model, count]) => `
                         <div class="meta-item">
@@ -493,10 +519,12 @@ function calculateModelUsageAndCost(revisions) {
     for (const m of uniqueModels) {
         const uses = modelUsage[m];
         const costPerUse = modelCosts[m] || 0;
+        const cost = costPerUse * uses;
         perModel[m] = {
             uses,
-            cost: costPerUse * uses,
-            percent: Math.round((uses / totalUses) * 100)
+            cost: cost,
+            percent: Math.round((uses / totalUses) * 100),
+            costPercent: totalCost > 0 ? Math.round((cost / totalCost) * 100) : 0
         };
     }
     

@@ -328,12 +328,20 @@ header p {
     margin-bottom: 0.5rem;
 }
 
+.usage-bar-wrapper {
+    margin-top: 1.5rem;
+}
+
+.usage-bar-wrapper h4 {
+    margin-bottom: 0.75rem;
+}
+
 .usage-bar {
     display: flex;
     height: 40px;
     border-radius: 8px;
     overflow: hidden;
-    margin-top: 1rem;
+    margin-top: 0;
     border: 1px solid var(--border);
     background: rgba(255,255,255,0.02);
 }
