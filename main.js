@@ -157,7 +157,8 @@ async function switchTab(tab) {
 }
 
 async function displayOverview() {
-    const { project, project_revision, site } = currentProject;
+    const { project, site } = currentProject;
+    const { uniqueModels, totalCost, modelUsage } = calculateModelUsageAndCost(currentRevisions);
     
     tabContent.innerHTML = `
         <div class="version-card">
@@ -181,7 +182,7 @@ async function displayOverview() {
                 </div>
                 <div class="meta-item">
                     <span class="meta-label">Current Version:</span>
-                    <span class="meta-value">${project.current_version}</span>
+                    <span class="meta-value">${project.current_version || 'N/A'}</span>
                 </div>
                 <div class="meta-item">
                     <span class="meta-label">Posted:</span>
@@ -193,8 +194,36 @@ async function displayOverview() {
                 <h4>Description</h4>
                 <p>${project.description}</p>
             ` : ''}
+        </div>
+
+        <div class="version-card">
+            <h3>Model Usage & Cost</h3>
+            <div class="version-meta">
+                <div class="meta-item">
+                    <span class="meta-label">Models Used:</span>
+                    <span class="meta-value">${uniqueModels.length > 0 ? uniqueModels.join(', ') : 'None'}</span>
+                </div>
+                 <div class="meta-item">
+                    <span class="meta-label">Estimated Total Credits:</span>
+                    <span class="meta-value">${totalCost} credits</span>
+                </div>
+            </div>
+
+            ${Object.keys(modelUsage).length > 0 ? `
+                <h4>Usage Breakdown</h4>
+                <div class="version-meta">
+                    ${Object.entries(modelUsage).map(([model, count]) => `
+                        <div class="meta-item">
+                            <span class="meta-label">${model}:</span>
+                            <span class="meta-value">${count} version${count > 1 ? 's' : ''}</span>
+                        </div>
+                    `).join('')}
+                </div>
+            ` : ''}
+        </div>
             
-            ${site ? `
+        ${site ? `
+            <div class="version-card">
                 <h4>Current Site</h4>
                 <div class="version-meta">
                     <div class="meta-item">
@@ -210,8 +239,8 @@ async function displayOverview() {
                         <span class="meta-value">${site.state}</span>
                     </div>
                 </div>
-            ` : ''}
-        </div>
+            </div>
+        ` : ''}
     `;
 }
 
@@ -411,6 +440,33 @@ async function displayAssets() {
         console.error("Error loading assets:", err);
         tabContent.innerHTML += `<p>Error loading assets. ${err.message}</p>`;
     }
+}
+
+function calculateModelUsageAndCost(revisions) {
+    const modelCosts = {
+        'kimi-k2': 0,
+        'gemini-2.5-pro': 100,
+        // Other models default to 0 credits
+    };
+    
+    let totalCost = 0;
+    const modelUsage = {};
+
+    for (const { site } of revisions) {
+        if (site && site.model) {
+            const model = site.model;
+            if (modelUsage[model]) {
+                modelUsage[model]++;
+            } else {
+                modelUsage[model] = 1;
+            }
+            totalCost += modelCosts[model] || 0;
+        }
+    }
+    
+    const uniqueModels = Object.keys(modelUsage);
+    
+    return { uniqueModels, totalCost, modelUsage };
 }
 
 function showLoading() {

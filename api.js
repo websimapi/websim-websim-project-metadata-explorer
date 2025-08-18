@@ -40,4 +40,3 @@ export function getAssets(projectId, version) {
 export async function getUser(username) {
     return makeRequest(`/users/${username}`);
 }
-
