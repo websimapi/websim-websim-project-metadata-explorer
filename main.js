@@ -449,6 +449,8 @@ function calculateModelUsageAndCost(revisions) {
         'gpt-5': 100,
         'sonnet-4': 500,
         'sonnet-4-thinking': 800,
+        'gemini-2.5-flash-thinking': 0, // Added free model
+        'gpt-5-mini': 0, // Added free model
         // Other models default to 0 credits
     };
     
