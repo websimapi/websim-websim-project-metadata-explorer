@@ -158,8 +158,22 @@ async function switchTab(tab) {
 
 async function displayOverview() {
     const { project, site } = currentProject;
-    const { uniqueModels, totalCost, modelUsage } = calculateModelUsageAndCost(currentRevisions);
+    const { uniqueModels, totalCost, modelUsage, perModel, totalUses } = calculateModelUsageAndCost(currentRevisions);
     
+    // Build usage bar HTML if there are models
+    let usageBarHtml = '';
+    if (Object.keys(perModel).length > 0) {
+        // pick some restrained colors for segments
+        const palette = ['#00d4ff','#00a8cc','#4CAF50','#FF9800','#FF5722','#9C27B0','#607D8B'];
+        let i = 0;
+        const segments = Object.entries(perModel).map(([model, info]) => {
+            const color = palette[i % palette.length];
+            i++;
+            return `<div class="usage-segment" title="${model}: ${info.uses} version(s), ${info.cost} credits" style="flex:${info.percent};background:${color}"><div class="usage-seg-label"><span class="model-name">${escapeHtml(model)}</span><span class="model-cost">${info.cost}c</span></div></div>`;
+        }).join('');
+        usageBarHtml = `<div class="usage-bar">${segments}</div>`;
+    }
+
     tabContent.innerHTML = `
         <div class="version-card">
             <h3>Project Information</h3>
@@ -215,10 +229,11 @@ async function displayOverview() {
                     ${Object.entries(modelUsage).map(([model, count]) => `
                         <div class="meta-item">
                             <span class="meta-label">${model}:</span>
-                            <span class="meta-value">${count} version${count > 1 ? 's' : ''}</span>
+                            <span class="meta-value">${count} version${count > 1 ? 's' : ''} — ${perModel[model].cost}c</span>
                         </div>
                     `).join('')}
                 </div>
+                ${usageBarHtml}
             ` : ''}
         </div>
             
@@ -451,6 +466,7 @@ function calculateModelUsageAndCost(revisions) {
         'sonnet-4-thinking': 800,
         'gemini-2.5-flash-thinking': 0, // Added free model
         'gpt-5-mini': 0, // Added free model
+        'gemini-flash-thinking': 0, // newly added free model
         // Other models default to 0 credits
     };
     
@@ -471,7 +487,20 @@ function calculateModelUsageAndCost(revisions) {
     
     const uniqueModels = Object.keys(modelUsage);
     
-    return { uniqueModels, totalCost, modelUsage };
+    // Build per-model cost and percentage info for visualization
+    const perModel = {};
+    const totalUses = Object.values(modelUsage).reduce((s, v) => s + v, 0) || 1;
+    for (const m of uniqueModels) {
+        const uses = modelUsage[m];
+        const costPerUse = modelCosts[m] || 0;
+        perModel[m] = {
+            uses,
+            cost: costPerUse * uses,
+            percent: Math.round((uses / totalUses) * 100)
+        };
+    }
+    
+    return { uniqueModels, totalCost, modelUsage, perModel, totalUses };
 }
 
 function showLoading() {

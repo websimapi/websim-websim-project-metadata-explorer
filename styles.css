@@ -328,6 +328,48 @@ header p {
     margin-bottom: 0.5rem;
 }
 
+.usage-bar {
+    display: flex;
+    height: 40px;
+    border-radius: 8px;
+    overflow: hidden;
+    margin-top: 1rem;
+    border: 1px solid var(--border);
+    background: rgba(255,255,255,0.02);
+}
+
+.usage-segment {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    min-width: 30px;
+    transition: transform 0.18s ease;
+}
+
+.usage-seg-label {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    color: rgba(255,255,255,0.95);
+    font-weight: 600;
+    font-size: 0.85rem;
+    padding: 0 0.6rem;
+    white-space: nowrap;
+    text-shadow: 0 1px 0 rgba(0,0,0,0.4);
+}
+
+.usage-segment:hover {
+    transform: scale(1.02);
+    z-index: 2;
+}
+
+.usage-seg-label .model-cost {
+    opacity: 0.9;
+    font-weight: 700;
+    font-size: 0.85rem;
+}
+
 @media (max-width: 768px) {
     .container {
         padding: 1rem;
