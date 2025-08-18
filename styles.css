@@ -276,7 +276,8 @@ header p {
 
 .asset-item img {
     max-width: 100%;
-    height: auto;
+    height: 150px;
+    object-fit: cover;
     border-radius: 4px;
     margin-bottom: 0.5rem;
 }
@@ -299,4 +300,3 @@ header p {
         justify-content: center;
     }
 }
-

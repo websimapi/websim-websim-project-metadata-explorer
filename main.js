@@ -1,4 +1,5 @@
-import { getProject, getProjectRevisions, getProjectRevision, getAssets } from './api.js';
+import { getProjectById, getProjectBySlug, getProjectRevisions, getProjectRevision, getAssets } from './api.js';
+import confetti from 'canvas-confetti';
 
 const projectInput = document.getElementById('projectInput');
 const searchBtn = document.getElementById('searchBtn');
@@ -10,6 +11,7 @@ const tabContent = document.getElementById('tab-content');
 
 let currentProject = null;
 let currentRevisions = [];
+let currentProjectId = null; // Can be string ID or { username, slug }
 
 // Event listeners
 searchBtn.addEventListener('click', handleSearch);
@@ -30,73 +32,76 @@ async function handleSearch() {
     hideResults();
 
     try {
-        const projectId = parseProjectId(input);
-        const project = await getProject(projectId);
-        const revisions = await getProjectRevisions(projectId);
+        currentProjectId = parseProjectIdentifier(input);
         
-        currentProject = project;
+        let projectData;
+        if (currentProjectId.type === 'id') {
+            projectData = await getProjectById(currentProjectId.value);
+        } else {
+            projectData = await getProjectBySlug(currentProjectId.username, currentProjectId.slug);
+        }
+
+        // The project ID is needed for subsequent calls, which might not be available from a slug lookup directly in our identifier
+        const actualProjectId = projectData.project.id;
+        const revisions = await getProjectRevisions(actualProjectId);
+        
+        currentProject = projectData;
         currentRevisions = revisions.data;
         
+        confetti({
+            particleCount: 100,
+            spread: 70,
+            origin: { y: 0.6 }
+        });
+
         displayResults();
     } catch (err) {
-        showError(err.message);
+        console.error(err);
+        showError(`Failed to fetch project. ${err.message}`);
     } finally {
         hideLoading();
     }
 }
 
-function parseProjectId(input) {
-    input = input.trim();
-    
-    // Handle various URL formats
+function parseProjectIdentifier(input) {
+    // 1. Try to parse as a URL
     try {
         const url = new URL(input);
-        
-        // Handle https://websim.com/p/abc123def456ghi789jkl
-        if (url.pathname.startsWith('/p/')) {
-            const parts = url.pathname.split('/');
-            return parts[2].split('?')[0].split('#')[0];
+        const pathname = url.pathname;
+
+        // https://websim.com/p/PROJECT_ID...
+        const projectMatch = pathname.match(/^\/p\/([a-z0-9_-]{20})/);
+        if (projectMatch) {
+            return { type: 'id', value: projectMatch[1] };
         }
-        
-        // Handle https://websim.com/@username/slug
-        if (url.pathname.includes('/@')) {
-            const parts = url.pathname.split('/');
-            const username = parts[1].replace('@', '');
-            const slug = parts[2];
-            if (username && slug) {
-                return { username, slug };
-            }
+
+        // https://websim.com/@USERNAME/SLUG...
+        const slugMatch = pathname.match(/^\/(@[^/]+)\/([^/]+)/);
+        if (slugMatch) {
+            return { type: 'slug', username: slugMatch[1].substring(1), slug: slugMatch[2] };
         }
     } catch (e) {
-        // Not a valid URL, continue with other formats
+        // Not a valid URL, proceed to other checks
     }
-    
-    // Handle @username/slug format
-    if (input.startsWith('@') && input.includes('/')) {
-        const parts = input.replace('@', '').split('/');
-        if (parts.length === 2) {
-            return { username: parts[0], slug: parts[1] };
-        }
+
+    // 2. Try to parse as @username/slug
+    const atSlugMatch = input.match(/^@([^/]+)\/([^/]+)/);
+    if (atSlugMatch) {
+        return { type: 'slug', username: atSlugMatch[1], slug: atSlugMatch[2] };
     }
-    
-    // Handle username/slug format (without @)
-    if (!input.startsWith('@') && input.includes('/') && !input.includes('://')) {
-        const parts = input.split('/');
-        if (parts.length === 2) {
-            return { username: parts[0], slug: parts[1] };
-        }
+
+    // 3. Try to parse as username/slug
+    const slugMatch = input.match(/^([a-zA-Z0-9_]{3,32})\/([a-zA-Z0-9-]{3,50})$/);
+     if (slugMatch) {
+        return { type: 'slug', username: slugMatch[1], slug: slugMatch[2] };
     }
-    
-    // Handle plain project ID (20 chars, alphanumeric with - and _)
-    if (input.match(/^[a-z0-9_-]{20}$/)) {
-        return input;
+
+    // 4. Assume it's a project ID
+    if (/^[a-z0-9_-]{20}$/.test(input)) {
+        return { type: 'id', value: input };
     }
-    
-    throw new Error(`Invalid project ID or URL format: "${input}". Expected formats:
-- Project ID: abc123def456ghi789jkl
-- Slug: @username/project-name
-- Full URL: https://websim.com/p/abc123def456ghi789jkl
-- Full URL: https://websim.com/@username/project-name`);
+
+    throw new Error(`Invalid project identifier: "${input}".`);
 }
 
 function displayResults() {
@@ -242,10 +247,15 @@ async function displayVersions() {
 async function displayPrompts() {
     tabContent.innerHTML = '<h3>Prompt History</h3>';
     
-    for (const { project_revision: revision } of currentRevisions) {
-        const revisionDetails = await getProjectRevision(currentProject.project.id, revision.version);
+    // Sort revisions from oldest to newest to show history chronologically
+    const sortedRevisions = [...currentRevisions].sort((a, b) => a.project_revision.version - b.project_revision.version);
+
+    for (const { project_revision: revision } of sortedRevisions) {
+        // We need the actual project ID, not the slug object
+        const projectId = currentProject.project.id;
+        const revisionDetails = await getProjectRevision(projectId, revision.version);
         
-        if (revisionDetails.site && revisionDetails.site.prompt) {
+        if (revisionDetails.site && revisionDetails.site.prompt && revisionDetails.site.prompt.text) {
             const versionCard = document.createElement('div');
             versionCard.className = 'version-card';
             
@@ -273,23 +283,36 @@ async function displayAssets() {
     tabContent.innerHTML = '<h3>Project Assets</h3>';
     
     try {
-        const assets = await getAssets(currentProject.project.id, currentProject.project.current_version);
+        const projectId = currentProject.project.id;
+        const version = currentProject.project.current_version;
+
+        if (!version) {
+             tabContent.innerHTML += '<p>This project has no posted versions to check for assets.</p>';
+            return;
+        }
+
+        const assetsData = await getAssets(projectId, version);
+        const assets = assetsData.assets;
         
-        if (assets.assets.length === 0) {
-            tabContent.innerHTML += '<p>No assets found for this project.</p>';
+        if (assets.length === 0) {
+            tabContent.innerHTML += '<p>No assets found for the current version of this project.</p>';
             return;
         }
         
         const assetGrid = document.createElement('div');
         assetGrid.className = 'asset-grid';
         
-        for (const asset of assets.assets) {
+        for (const asset of assets) {
             const assetItem = document.createElement('div');
             assetItem.className = 'asset-item';
             
+            const assetUrl = `/api/v1/projects/${projectId}/revisions/${version}/assets/${asset.path}/content`;
+
+            const isImage = asset.content_type.startsWith('image/');
+
             assetItem.innerHTML = `
-                <img src="${asset.bucket_key}" alt="${asset.filename}" />
-                <div>${asset.filename}</div>
+                ${isImage ? `<img src="${assetUrl}" alt="${asset.path}" />` : `<div class="file-icon">📄</div>`}
+                <div>${asset.path}</div>
                 <div class="meta-label">${asset.content_type}</div>
             `;
             
@@ -298,7 +321,8 @@ async function displayAssets() {
         
         tabContent.appendChild(assetGrid);
     } catch (err) {
-        tabContent.innerHTML += '<p>Error loading assets.</p>';
+        console.error("Error loading assets:", err);
+        tabContent.innerHTML += `<p>Error loading assets. ${err.message}</p>`;
     }
 }
 
