@@ -499,10 +499,11 @@ function calculateModelUsageAndCost(revisions) {
         'gemini-flash-thinking': 0,
         'sonnet-3.7': 100,
         'gpt-4.1': 100,
+        'sonnet-3.7-thinking': 200,
         // Other models default to 0 credits
     };
 
-    const deprecatedModels = new Set(['sonnet-3.7', 'gpt-4.1', 'haiku', 'gemini-flash']);
+    const deprecatedModels = new Set(['sonnet-3.7', 'gpt-4.1', 'haiku', 'gemini-flash', 'sonnet-3.7-thinking']);
     
     let totalCost = 0;
     const modelUsage = {};
