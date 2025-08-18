@@ -158,7 +158,7 @@ async function switchTab(tab) {
 
 async function displayOverview() {
     const { project, site } = currentProject;
-    const { uniqueModels, totalCost, modelUsage, perModel, totalUses } = calculateModelUsageAndCost(currentRevisions);
+    const { uniqueModels, totalCost, modelUsage, perModel, totalUses, deprecatedModels } = calculateModelUsageAndCost(currentRevisions);
     
     // Build usage bar HTML if there are models
     let usageBarHtml = '';
@@ -175,7 +175,9 @@ async function displayOverview() {
             creditSegments = modelsWithCost.map(([model, info]) => {
                 const color = palette[i % palette.length];
                 i++;
-                return `<div class="usage-segment" title="${model}: ${info.cost} credit(s) (${info.costPercent}%)" style="flex:${info.costPercent};background:${color}"><div class="usage-seg-label"><span class="model-name">${escapeHtml(model)}</span><span class="model-cost">${info.costPercent}%</span></div></div>`;
+                const isDeprecated = deprecatedModels.has(model);
+                const modelName = `${escapeHtml(model)}${isDeprecated ? ' (deprecated)' : ''}`;
+                return `<div class="usage-segment" title="${modelName}: ${info.cost} credit(s) (${info.costPercent}%)" style="flex:${info.costPercent};background:${color}"><div class="usage-seg-label"><span class="model-name">${escapeHtml(model)}</span><span class="model-cost">${info.costPercent}%</span></div></div>`;
             }).join('');
         }
 
@@ -185,7 +187,9 @@ async function displayOverview() {
         versionSegments = Object.entries(perModel).map(([model, info]) => {
             const color = palette[i % palette.length];
             i++;
-            return `<div class="usage-segment" title="${model}: ${info.uses} version(s) (${info.percent}%)" style="flex:${info.percent};background:${color}"><div class="usage-seg-label"><span class="model-name">${escapeHtml(model)}</span><span class="model-cost">${info.percent}%</span></div></div>`;
+            const isDeprecated = deprecatedModels.has(model);
+            const modelName = `${escapeHtml(model)}${isDeprecated ? ' (deprecated)' : ''}`;
+            return `<div class="usage-segment" title="${modelName}: ${info.uses} version(s) (${info.percent}%)" style="flex:${info.percent};background:${color}"><div class="usage-seg-label"><span class="model-name">${escapeHtml(model)}</span><span class="model-cost">${info.percent}%</span></div></div>`;
         }).join('');
         
         usageBarHtml = `
@@ -241,7 +245,7 @@ async function displayOverview() {
             <div class="version-meta">
                 <div class="meta-item">
                     <span class="meta-label">Models Used:</span>
-                    <span class="meta-value">${uniqueModels.length > 0 ? uniqueModels.join(', ') : 'None'}</span>
+                    <span class="meta-value">${uniqueModels.length > 0 ? uniqueModels.map(m => `${m}${deprecatedModels.has(m) ? ' (deprecated)' : ''}`).join(', ') : 'None'}</span>
                 </div>
                  <div class="meta-item">
                     <span class="meta-label">Estimated Total Credits:</span>
@@ -254,7 +258,7 @@ async function displayOverview() {
                 <div class="version-meta">
                     ${Object.entries(modelUsage).map(([model, count]) => `
                         <div class="meta-item">
-                            <span class="meta-label">${model}:</span>
+                            <span class="meta-label">${model}${deprecatedModels.has(model) ? ' (deprecated)' : ''}:</span>
                             <span class="meta-value">${count} version${count > 1 ? 's' : ''} — ${perModel[model].cost}c</span>
                         </div>
                     `).join('')}
@@ -492,9 +496,13 @@ function calculateModelUsageAndCost(revisions) {
         'sonnet-4-thinking': 800,
         'gemini-2.5-flash-thinking': 0, // Added free model
         'gpt-5-mini': 0, // Added free model
-        'gemini-flash-thinking': 0, // newly added free model
+        'gemini-flash-thinking': 0,
+        'sonnet-3.7': 100,
+        'gpt-4.1': 100,
         // Other models default to 0 credits
     };
+
+    const deprecatedModels = new Set(['sonnet-3.7', 'gpt-4.1', 'haiku', 'gemini-flash']);
     
     let totalCost = 0;
     const modelUsage = {};
@@ -528,7 +536,7 @@ function calculateModelUsageAndCost(revisions) {
         };
     }
     
-    return { uniqueModels, totalCost, modelUsage, perModel, totalUses };
+    return { uniqueModels, totalCost, modelUsage, perModel, totalUses, deprecatedModels };
 }
 
 function showLoading() {
