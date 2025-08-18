@@ -1,4 +1,4 @@
-import { getProjectById, getProjectBySlug, getProjectRevisions, getProjectRevision, getAssets } from './api.js';
+import { getProjectById, getProjectBySlug, getAllProjectRevisions, getProjectRevision, getAssets } from './api.js';
 import confetti from 'canvas-confetti';
 
 const projectInput = document.getElementById('projectInput');
@@ -43,10 +43,10 @@ async function handleSearch() {
 
         // The project ID is needed for subsequent calls, which might not be available from a slug lookup directly in our identifier
         const actualProjectId = projectData.project.id;
-        const revisionsResponse = await getProjectRevisions(actualProjectId);
+        const allRevisions = await getAllProjectRevisions(actualProjectId);
         
         currentProject = projectData;
-        currentRevisions = revisionsResponse.revisions.data;
+        currentRevisions = allRevisions;
         
         confetti({
             particleCount: 100,
