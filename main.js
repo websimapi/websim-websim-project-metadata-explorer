@@ -446,6 +446,8 @@ function calculateModelUsageAndCost(revisions) {
     const modelCosts = {
         'kimi-k2': 0,
         'gemini-2.5-pro': 100,
+        'gpt-5': 100,
+        'sonnet-4': 500,
         // Other models default to 0 credits
     };
     
